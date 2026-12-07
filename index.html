@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Status Ping</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, playful, nerdy  IDEA: a tiny server status dashboard for two people
+   PICTURE: two big live status badges, today's codes  COLOUR: pink ground, code-class colours
+   TYPE: JetBrains Mono for codes and titles, Inter body  LAYOUT: one mobile column, cards stacked */
+:root{color-scheme:light dark;--bg:light-dark(#FFF4F7,#1B1320);--card:light-dark(#FFFFFF,#271C2E);--ink:light-dark(#2B2233,#F6EDF3);--soft:light-dark(#6B5B73,#C6B4CF);--line:light-dark(#F2C4D4,#46324F);--accent:light-dark(#C2255C,#F06595);
+--c1:light-dark(#4C5A73,#8FA0C0);--c2:light-dark(#237032,#69DB7C);--c3:light-dark(#6741D9,#B197FC);--c4:light-dark(#C2410C,#FFA94D);--c5:light-dark(#C2255C,#F783AC);--on:light-dark(#fff,#1B1320)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:18px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:16px}
+h2{margin:0 0 10px;font:700 15px/1.2 'JetBrains Mono',monospace}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:46px;padding:4px 8px;border-radius:8px;font:700 13px/1.2 'JetBrains Mono',monospace;color:var(--on)}
+.k1{background:var(--c1)}.k2{background:var(--c2)}.k3{background:var(--c3)}.k4{background:var(--c4)}.k5{background:var(--c5)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;flex-direction:column;gap:6px}
+.prompt{margin:0;font:500 13px/1.3 'JetBrains Mono',monospace;color:var(--soft)}
+h1{margin:0;font:800 clamp(32px,8vw,44px)/1.05 'JetBrains Mono',monospace;letter-spacing:-1px;color:var(--accent)}
+.me{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px;font-size:14px;color:var(--soft)}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;padding:3px;background:var(--card)}
+.seg button{border:0;background:none;border-radius:999px;padding:8px 14px;min-height:40px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+.linkbtn{border:0;background:none;color:var(--accent);text-decoration:underline;padding:8px 4px;font-size:14px}
+.names{display:none;gap:8px;flex-wrap:wrap;align-items:end}.names.open{display:flex}
+.names label{display:flex;flex-direction:column;font-size:13px;color:var(--soft);gap:4px}
+.names input{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px;width:150px}
+.status{font-size:13px;color:var(--soft);margin:0}
+</style>
+<header class="top">
+<p class="prompt">~/us $ curl -I https://our.relationship</p>
+<h1>Status Ping</h1>
+<div class="me"><span>I am</span><div class="seg" id="meSeg"><button id="meA" aria-pressed="true">Me</button><button id="meB" aria-pressed="false">Partner</button></div><button class="linkbtn" id="editNames">Edit names</button></div>
+<form class="names" id="namesForm"><label>Person 1<input id="nameA" maxlength="20"></label><label>Person 2<input id="nameB" maxlength="20"></label><button class="send" style="min-height:44px;padding:0 16px">Save</button></form>
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><p class="status" id="status">Connecting…</p><button class="send" id="signIn" hidden>Sign in with Google</button><button class="linkbtn" id="signOut" hidden>Sign out</button></div>
+</header>
+
+<style>
+.today{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.who{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.who .nm{font-weight:700}
+.big{font:800 clamp(36px,11vw,56px)/1 'JetBrains Mono',monospace;padding:12px 16px;border-radius:14px;color:var(--on);background:var(--line)}
+.big.none{color:var(--soft);background:transparent;border:2px dashed var(--line)}
+.who .lbl{font:700 14px/1.3 'JetBrains Mono',monospace}
+.who .note{font-size:14px;color:var(--soft);margin:0;overflow-wrap:anywhere}
+</style>
+<section aria-label="Today">
+<div class="today" id="today"></div>
+</section>
+
+<style>
+.grp{margin:12px 0 6px;font:700 13px/1.2 'JetBrains Mono',monospace}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:6px 10px 6px 6px;min-height:44px;text-align:left}
+.chip small{font-size:13px;font-weight:600}
+.chip[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+.meaning{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:15px;min-height:44px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:end}
+.row label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--soft);flex:1 1 200px}
+.row input{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);font-size:16px;min-height:44px}
+#retryWrap{display:none;flex:0 1 160px}#retryWrap.on{display:flex}
+.send{border:0;border-radius:12px;background:var(--accent);color:var(--on);font-weight:700;padding:0 22px;min-height:46px}
+.send:disabled{opacity:.5;cursor:default}
+</style>
+<section class="card" aria-labelledby="pingH">
+<h2 id="pingH">Send a ping</h2>
+<div id="picker"></div>
+<p class="meaning" id="meaning">Tap a code to see what it means.</p>
+<div class="row">
+<label>Note (optional)<input id="note" maxlength="140" placeholder="e.g. long day, need cuddles"></label>
+<label id="retryWrap">Retry-After<input id="retry" type="time"></label>
+<button class="send" id="sendBtn" disabled>Send</button>
+</div>
+</section>
+
+<style>
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 16px;min-height:44px;font:700 14px 'JetBrains Mono',monospace}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.item{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item .body{flex:1}
+.item .meta{font-size:13px;color:var(--soft)}
+.item .txt{margin:2px 0 0;font-size:15px;overflow-wrap:anywhere}
+.mini{border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:6px 10px;min-height:40px;font-size:13px;font-weight:600}
+.acked{font:700 13px 'JetBrains Mono',monospace;color:var(--c2)}
+.empty{color:var(--soft);font-size:15px;margin:8px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:700 13px 'JetBrains Mono',monospace;color:var(--soft)}
+td .badge{margin:0 4px 4px 0;min-width:40px;font-size:12px;padding:3px 6px}
+.stat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.up{font:800 clamp(28px,8vw,40px)/1 'JetBrains Mono',monospace}
+.bar{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.bar .lab{width:44px;font:700 12px 'JetBrains Mono',monospace}
+.bar .trk{flex:1;height:12px;background:var(--bg);border-radius:6px;overflow:hidden}
+.bar .fill{height:100%;border-radius:6px}
+.bar .n{width:22px;text-align:right}
+.reads{margin:14px 0 0;padding-left:18px;font-size:15px}
+.reads li{margin:4px 0}
+</style>
+<section class="card" aria-label="Logs">
+<div class="tabs" role="tablist">
+<button role="tab" id="tFeed" aria-selected="true">Feed</button>
+<button role="tab" id="tWeek" aria-selected="false">Week</button>
+<button role="tab" id="tStats" aria-selected="false">Stats</button>
+</div>
+<div id="pFeed"><ul class="feed" id="feed"></ul></div>
+<div id="pWeek" hidden><div style="overflow-x:auto"><table><thead><tr><th>Day</th><th id="thA">Me</th><th id="thB">Partner</th></tr></thead><tbody id="week"></tbody></table></div></div>
+<div id="pStats" hidden><p class="meta" style="margin:0 0 10px;font-size:13px;color:var(--soft)">Last 7 days. No scorekeeping, just patterns.</p><div class="stat" id="stats"></div><ul class="reads" id="reads"></ul></div>
+</section>
+
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, collection, setDoc, updateDoc, deleteDoc, addDoc, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// 1) Paste your Firebase web config here (Firebase console → Project settings → Your apps → Web app)
+const firebaseConfig = {
+  apiKey: "PASTE_API_KEY",
+  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
+  projectId: "PASTE_PROJECT_ID",
+  storageBucket: "PASTE_PROJECT_ID.appspot.com",
+  messagingSenderId: "PASTE_SENDER_ID",
+  appId: "PASTE_APP_ID"
+};
+{
+const CODES=[
+[100,'Continue',"I'm listening, keep going."],[102,'Processing',"I heard you, still thinking. Give me time."],
+[200,'OK',"I'm good, everything's fine."],[201,'Created',"I made or planned something fun for us!"],[202,'Accepted',"Got your request, I'll handle it later."],[204,'No Content',"Fine, just quiet. Company welcome."],
+[301,'Moved Permanently',"I'm over it, let's move on."],[302,'Found',"Not now, but bring it up later."],[304,'Not Modified',"Same mood as earlier."],
+[400,'Bad Request',"I didn't get that, can you rephrase?"],[401,'Unauthorized',"I need some reassurance before I open up."],[404,'Not Found',"I can't find my words right now."],[408,'Request Timeout',"Waiting on a reply and feeling a little anxious."],[418,"I'm a teapot","Silly mood. Let's be goofy."],[429,'Too Many Requests',"Overstimulated, please slow down."],
+[500,'Internal Error',"Something's off with me, not sure what yet."],[502,'Bad Gateway',"Outside stress is leaking in. Not about you."],[503,'Service Unavailable',"I need space. I'll be back soon."],[504,'Gateway Timeout',"Totally drained. Rest first, then us."],[507,'Storage Full',"I can't take on anything else today."]];
+const BY=Object.fromEntries(CODES.map(c=>[c[0],c]));
+const GROUPS=[[1,'1xx · Heads up'],[2,'2xx · All good'],[3,'3xx · Redirect'],[4,'4xx · About us (gently)'],[5,'5xx · It’s me, not you']];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cls=c=>'k'+Math.floor(c/100);
+const dayKey=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+let db=null,names={a:'Me',b:'Partner'},me='a',pick=null,logs=[],canWrite=true;
+try{const s=localStorage.getItem('sp-me');if(s==='a'||s==='b')me=s}catch(e){}
+
+function nm(w){return names[w]||(w==='a'?'Me':'Partner')}
+function renderMe(){
+  $('meA').textContent=nm('a');$('meB').textContent=nm('b');
+  $('meA').setAttribute('aria-pressed',me==='a');$('meB').setAttribute('aria-pressed',me==='b');
+  $('thA').textContent=nm('a');$('thB').textContent=nm('b');
+}
+function renderPicker(){
+  $('picker').innerHTML=GROUPS.map(([k,t])=>`<p class="grp" style="color:var(--c${k})">${t}</p><div class="chips">`+
+    CODES.filter(c=>Math.floor(c[0]/100)===k).map(c=>`<button class="chip" data-c="${c[0]}" aria-pressed="${pick===c[0]}"><span class="badge ${cls(c[0])}">${c[0]}</span><small>${esc(c[1])}</small></button>`).join('')+'</div>').join('');
+}
+function renderToday(){
+  const t=dayKey(Date.now());
+  $('today').innerHTML=['a','b'].map(w=>{
+    const l=logs.find(x=>x.who===w&&x.day===t);
+    if(!l)return `<div class="card who"><span class="nm">${esc(nm(w))}</span><span class="big none">···</span><span class="lbl" style="color:var(--soft)">No ping yet today</span></div>`;
+    const c=BY[l.code]||[l.code,'',''];
+    return `<div class="card who"><span class="nm">${esc(nm(w))}</span><span class="big ${cls(l.code)}">${esc(l.code)}</span><span class="lbl">${esc(c[1])}${l.retry?' · back at '+esc(l.retry):''}</span>${l.note?`<p class="note">${esc(l.note)}</p>`:''}</div>`;
+  }).join('');
+}
+function fmt(ts){const d=new Date(ts);return d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
+function renderFeed(){
+  if(!logs.length){$('feed').innerHTML='<li class="empty">No pings yet. Send the first one above.</li>';return}
+  $('feed').innerHTML=logs.slice(0,40).map(l=>{
+    const c=BY[l.code]||[l.code,'',''];const five=Math.floor(l.code/100)===5;
+    const ack=l.ack?`<span class="acked">200 OK ♥ received</span>`:(five&&l.who!==me&&canWrite?`<button class="mini" data-ack="${esc(l.id)}">Send 200 OK ♥</button>`:'');
+    const del=l.who===me&&canWrite?`<button class="mini" data-del="${esc(l.id)}" aria-label="Delete this ping">Delete</button>`:'';
+    return `<li class="item"><span class="badge ${cls(l.code)}">${esc(l.code)}</span><div class="body"><div class="meta">${esc(nm(l.who))} · ${esc(fmt(l.ts))}</div><p class="txt"><b class="mono">${esc(c[1])}</b>${l.retry?' · back at '+esc(l.retry):''}${l.note?' · '+esc(l.note):''}</p><div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">${ack}${del}</div></div></li>`;
+  }).join('');
+}
+function last7(){const out=[];const d=new Date();for(let i=0;i<7;i++){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()-i);out.push(x)}return out}
+function renderWeek(){
+  $('week').innerHTML=last7().map(d=>{
+    const k=dayKey(d);
+    const cell=w=>logs.filter(l=>l.who===w&&l.day===k).reverse().map(l=>`<span class="badge ${cls(l.code)}">${esc(l.code)}</span>`).join('')||'<span style="color:var(--soft)">·</span>';
+    return `<tr><td class="mono" style="white-space:nowrap">${esc(d.toLocaleDateString(undefined,{weekday:'short',day:'numeric'}))}</td><td>${cell('a')}</td><td>${cell('b')}</td></tr>`;
+  }).join('');
+}
+function renderStats(){
+  const keys=new Set(last7().map(dayKey));const wk=logs.filter(l=>keys.has(l.day));
+  $('stats').innerHTML=['a','b'].map(w=>{
+    const mine=wk.filter(l=>l.who===w);const n=mine.length;
+    const cnt=[1,2,3,4,5].map(k=>mine.filter(l=>Math.floor(l.code/100)===k).length);
+    const up=n?Math.round(cnt[1]/n*100):null;
+    const max=Math.max(1,...cnt);
+    return `<div class="card" style="padding:12px"><div style="font-weight:700">${esc(nm(w))}</div><div class="up">${up===null?'–':up+'%'}</div><div style="font-size:13px;color:var(--soft);margin-bottom:6px">uptime (2xx) · ${n} ping${n===1?'':'s'}</div>`+
+      cnt.map((c,i)=>`<div class="bar"><span class="lab" style="color:var(--c${i+1})">${i+1}xx</span><span class="trk"><span class="fill k${i+1}" style="display:block;width:${c/max*100}%"></span></span><span class="n">${c}</span></div>`).join('')+'</div>';
+  }).join('');
+  const r=[];const all=wk.length;
+  if(!all){$('reads').innerHTML='<li>Log a few days and patterns will show up here.</li>';return}
+  const k=x=>wk.filter(l=>Math.floor(l.code/100)===x).length;
+  if(k(2)/all>=.6)r.push('Mostly 2xx: a healthy week. Celebrate it.');
+  if(k(5)/all>=.3)r.push('Lots of 5xx: outside stress is heavy. Ask what support or load-balancing would help.');
+  if(k(4)/all>=.25)r.push('Several 4xx: something between you wants a gentle talk.');
+  const freq={};wk.forEach(l=>freq[l.code]=(freq[l.code]||0)+1);
+  const top=Object.entries(freq).sort((a,b)=>b[1]-a[1])[0];
+  if(top&&top[1]>=3)r.push(`Most common code: ${top[0]} ${BY[top[0]]?BY[top[0]][1]:''} (${top[1]}×). Is there a pattern behind it?`);
+  const unacked=wk.filter(l=>Math.floor(l.code/100)===5&&!l.ack).length;
+  if(unacked)r.push(`${unacked} 5xx ping${unacked>1?'s':''} still waiting on a 200 OK ♥.`);
+  if(!r.length)r.push('A mixed week. Talk through the highs and lows at your check-in.');
+  $('reads').innerHTML=r.map(x=>`<li>${esc(x)}</li>`).join('');
+}
+function renderAll(){renderMe();renderToday();renderFeed();renderWeek();renderStats()}
+
+renderPicker();renderAll();
+
+$('picker').addEventListener('click',e=>{
+  const b=e.target.closest('[data-c]');if(!b)return;
+  pick=+b.dataset.c;const c=BY[pick];
+  $('meaning').innerHTML=`<b class="mono">${c[0]} ${esc(c[1])}</b> · ${esc(c[2])}`;
+  $('retryWrap').classList.toggle('on',pick===503);
+  $('sendBtn').disabled=!db||!canWrite;renderPicker();
+});
+$('meA').onclick=()=>{me='a';try{localStorage.setItem('sp-me','a')}catch(e){}renderAll()};
+$('meB').onclick=()=>{me='b';try{localStorage.setItem('sp-me','b')}catch(e){}renderAll()};
+$('editNames').onclick=()=>{$('nameA').value=nm('a');$('nameB').value=nm('b');$('namesForm').classList.toggle('open')};
+$('namesForm').addEventListener('submit',async e=>{
+  e.preventDefault();const n={a:$('nameA').value.trim()||'Me',b:$('nameB').value.trim()||'Partner'};
+  names=n;renderAll();$('namesForm').classList.remove('open');
+  if(db&&canWrite){try{await db.doc('settings/names').set(n)}catch(err){fail(err)}}
+});
+$('sendBtn').onclick=async()=>{
+  if(!db||pick===null)return;
+  const now=Date.now();const entry={who:me,code:pick,note:$('note').value.trim().slice(0,140),retry:pick===503?$('retry').value:'',ts:now,day:dayKey(now),ack:false};
+  $('sendBtn').disabled=true;
+  try{await db.collection('logs').add(entry);$('note').value='';$('retry').value='';pick=null;$('meaning').textContent='Sent! Tap a code to send another.';$('retryWrap').classList.remove('on');renderPicker()}
+  catch(err){fail(err);$('sendBtn').disabled=false}
+};
+document.addEventListener('click',async e=>{
+  const a=e.target.closest('[data-ack]'),d=e.target.closest('[data-del]');
+  if(!db)return;
+  try{
+    if(a){a.disabled=true;await db.collection('logs').doc(a.dataset.ack).update({ack:true})}
+    if(d){if(d.dataset.sure){await db.collection('logs').doc(d.dataset.del).delete()}else{d.dataset.sure='1';d.textContent='Tap again to delete'}}
+  }catch(err){fail(err)}
+});
+const tabs=[['tFeed','pFeed'],['tWeek','pWeek'],['tStats','pStats']];
+tabs.forEach(([t,p])=>$(t).onclick=()=>tabs.forEach(([t2,p2])=>{$(t2).setAttribute('aria-selected',t2===t);$(p2).hidden=p2!==p}));
+
+function fail(err){
+  const c=err&&err.code;
+  if(c==='permission-denied'){canWrite=false;$('status').textContent='This Google account isn\u2019t on the allowed list. Check the emails in your Firestore rules.';$('sendBtn').disabled=true;renderFeed()}
+  else if(c==='resource-exhausted'){$('status').textContent='Free quota reached for today. Try again tomorrow.'}
+  else{$('status').textContent='Couldn\u2019t save that just now. Try again in a moment.'}
+}
+
+// Firestore wrapped in the same small API the rest of the app uses
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const fs=getFirestore(app);
+const store={
+  doc(p){const r=doc(fs,p);return{set:d=>setDoc(r,d),update:d=>updateDoc(r,d),delete:()=>deleteDoc(r),
+    onSnapshot:(n,e)=>onSnapshot(r,s=>n({exists:s.exists(),data:()=>s.data()}),e)}},
+  collection(p){const c=collection(fs,p);return{add:d=>addDoc(c,d),doc:id=>store.doc(p+'/'+id),
+    orderBy:(f,dir)=>({limit:n=>({onSnapshot:(nx,e)=>onSnapshot(query(c,orderBy(f,dir),limit(n)),nx,e)})})}}
+};
+let subs=[];
+function stopSubs(){subs.forEach(u=>u());subs=[]}
+
+$('signIn').onclick=async()=>{
+  const prov=new GoogleAuthProvider();
+  try{await signInWithPopup(auth,prov)}catch(e){try{await signInWithRedirect(auth,prov)}catch(e2){$('status').textContent='Sign-in didn\u2019t work. Try again.'}}
+};
+$('signOut').onclick=()=>signOut(auth);
+
+onAuthStateChanged(auth,user=>{
+  stopSubs();
+  if(!user){db=null;logs=[];renderAll();$('signIn').hidden=false;$('signOut').hidden=true;$('sendBtn').disabled=true;$('status').textContent='Sign in to see and send pings.';return}
+  $('signIn').hidden=true;$('signOut').hidden=false;
+  db=store;canWrite=true;
+  $('status').textContent='Connecting as '+user.email+'…';
+  const timer=setTimeout(()=>{$('status').textContent='Still connecting… logs may be out of date.'},10000);
+  subs.push(db.doc('settings/names').onSnapshot(s=>{if(s.exists){const d=s.data();names={a:String(d.a||'Me').slice(0,20),b:String(d.b||'Partner').slice(0,20)};renderAll()}},()=>{}));
+  subs.push(db.collection('logs').orderBy('ts','desc').limit(500).onSnapshot(snap=>{
+    if(!snap.metadata.fromCache){clearTimeout(timer);if(canWrite)$('status').textContent='Live · signed in as '+user.email}
+    logs=snap.docs.map(d=>{const x=d.data();return{id:d.id,who:x.who==='b'?'b':'a',code:+x.code,note:String(x.note||''),retry:String(x.retry||''),ts:+x.ts,day:String(x.day||dayKey(+x.ts)),ack:!!x.ack}});
+    renderAll();
+  },err=>{clearTimeout(timer);if(err&&err.code==='permission-denied'){fail(err)}else{$('status').textContent='Lost connection to the log. Reload to try again.'}}));
+  if(pick!==null)$('sendBtn').disabled=false;
+});
+}
+</script>
+</body>
+</html>

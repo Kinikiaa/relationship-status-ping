@@ -22,6 +22,8 @@ h2{margin:0 0 10px;font:700 15px/1.2 'JetBrains Mono',monospace}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .badge{display:inline-flex;align-items:center;justify-content:center;min-width:46px;padding:4px 8px;border-radius:8px;font:700 13px/1.2 'JetBrains Mono',monospace;color:var(--on)}
+.t1{--t:var(--c1)}.t2{--t:var(--c2)}.t3{--t:var(--c3)}.t4{--t:var(--c4)}.t5{--t:var(--c5)}
+.tinted{background:color-mix(in srgb,var(--t) 14%,var(--card));border-color:var(--t)}
 .k1{background:var(--c1)}.k2{background:var(--c2)}.k3{background:var(--c3)}.k4{background:var(--c4)}.k5{background:var(--c5)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -46,16 +48,16 @@ h1{margin:0;font:800 clamp(32px,8vw,44px)/1.05 'JetBrains Mono',monospace;letter
 <header class="top">
 <p class="prompt">~/us $ curl -I https://our.relationship</p>
 <h1>Status Ping</h1>
-<div class="me"><span>I am</span><div class="seg" id="meSeg"><button id="meA" aria-pressed="true">Me</button><button id="meB" aria-pressed="false">Partner</button></div><button class="linkbtn" id="editNames">Edit names</button></div>
-<form class="names" id="namesForm"><label>Person 1<input id="nameA" maxlength="20"></label><label>Person 2<input id="nameB" maxlength="20"></label><button class="send" style="min-height:44px;padding:0 16px">Save</button></form>
 <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><p class="status" id="status">Connecting…</p><button class="send" id="signIn" hidden>Sign in with Google</button><button class="linkbtn" id="signOut" hidden>Sign out</button></div>
+<div class="me" id="meRow" hidden><span>Pinging as <b id="meName" style="color:var(--ink)"></b></span><button class="linkbtn" id="editNames">Edit my name</button></div>
+<form class="names" id="namesForm"><label>Your name<input id="nameMe" maxlength="20"></label><button class="send" style="min-height:44px;padding:0 16px">Save</button></form>
 </header>
 
 <style>
 .today{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .who{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .who .nm{font-weight:700}
-.big{font:800 clamp(36px,11vw,56px)/1 'JetBrains Mono',monospace;padding:12px 16px;border-radius:14px;color:var(--on);background:var(--line)}
+.big{font:800 clamp(36px,11vw,56px)/1 'JetBrains Mono',monospace;padding:12px 16px;border-radius:14px;color:var(--on)}
 .big.none{color:var(--soft);background:transparent;border:2px dashed var(--line)}
 .who .lbl{font:700 14px/1.3 'JetBrains Mono',monospace}
 .who .note{font-size:14px;color:var(--soft);margin:0;overflow-wrap:anywhere}
@@ -96,6 +98,7 @@ h1{margin:0;font:800 clamp(32px,8vw,44px)/1.05 'JetBrains Mono',monospace;letter
 .feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .item{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
 .item:last-child{border-bottom:0}
+.item.tinted{border:1.5px solid var(--t);border-radius:12px;padding:10px 12px}
 .item .body{flex:1}
 .item .meta{font-size:13px;color:var(--soft)}
 .item .txt{margin:2px 0 0;font-size:15px;overflow-wrap:anywhere}
@@ -155,14 +158,18 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cls=c=>'k'+Math.floor(c/100);
 const dayKey=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
-let db=null,names={a:'Me',b:'Partner'},me='a',pick=null,logs=[],canWrite=true;
-try{const s=localStorage.getItem('sp-me');if(s==='a'||s==='b')me=s}catch(e){}
-
-function nm(w){return names[w]||(w==='a'?'Me':'Partner')}
+// Who you are comes from your Google sign-in: me = your account's uid
+let db=null,names={},me=null,pick=null,logs=[],canWrite=true;
+function partner(){
+  const ids=new Set([...Object.keys(names),...logs.map(l=>l.who)]);ids.delete(me);
+  return [...ids][0]||null;
+}
+function pair(){return [me,partner()]}
+function nm(w){if(!w)return 'Partner';return names[w]||(w===me?'You':'Partner')}
 function renderMe(){
-  $('meA').textContent=nm('a');$('meB').textContent=nm('b');
-  $('meA').setAttribute('aria-pressed',me==='a');$('meB').setAttribute('aria-pressed',me==='b');
-  $('thA').textContent=nm('a');$('thB').textContent=nm('b');
+  const [a,b]=pair();
+  $('meRow').hidden=!me;$('meName').textContent=me?nm(me):'';
+  $('thA').textContent=me?nm(a):'You';$('thB').textContent=nm(b);
 }
 function renderPicker(){
   $('picker').innerHTML=GROUPS.map(([k,t])=>`<p class="grp" style="color:var(--c${k})">${t}</p><div class="chips">`+
@@ -170,11 +177,11 @@ function renderPicker(){
 }
 function renderToday(){
   const t=dayKey(Date.now());
-  $('today').innerHTML=['a','b'].map(w=>{
-    const l=logs.find(x=>x.who===w&&x.day===t);
+  $('today').innerHTML=pair().map(w=>{
+    const l=w?logs.find(x=>x.who===w&&x.day===t):null;
     if(!l)return `<div class="card who"><span class="nm">${esc(nm(w))}</span><span class="big none">···</span><span class="lbl" style="color:var(--soft)">No ping yet today</span></div>`;
     const c=BY[l.code]||[l.code,'',''];
-    return `<div class="card who"><span class="nm">${esc(nm(w))}</span><span class="big ${cls(l.code)}">${esc(l.code)}</span><span class="lbl">${esc(c[1])}${l.retry?' · back at '+esc(l.retry):''}</span>${l.note?`<p class="note">${esc(l.note)}</p>`:''}</div>`;
+    return `<div class="card who tinted t${Math.floor(l.code/100)}"><span class="nm">${esc(nm(w))}</span><span class="big ${cls(l.code)}">${esc(l.code)}</span><span class="lbl">${esc(c[1])}${l.retry?' · back at '+esc(l.retry):''}</span>${l.note?`<p class="note">${esc(l.note)}</p>`:''}</div>`;
   }).join('');
 }
 function fmt(ts){const d=new Date(ts);return d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
@@ -184,20 +191,20 @@ function renderFeed(){
     const c=BY[l.code]||[l.code,'',''];const five=Math.floor(l.code/100)===5;
     const ack=l.ack?`<span class="acked">200 OK ♥ received</span>`:(five&&l.who!==me&&canWrite?`<button class="mini" data-ack="${esc(l.id)}">Send 200 OK ♥</button>`:'');
     const del=l.who===me&&canWrite?`<button class="mini" data-del="${esc(l.id)}" aria-label="Delete this ping">Delete</button>`:'';
-    return `<li class="item"><span class="badge ${cls(l.code)}">${esc(l.code)}</span><div class="body"><div class="meta">${esc(nm(l.who))} · ${esc(fmt(l.ts))}</div><p class="txt"><b class="mono">${esc(c[1])}</b>${l.retry?' · back at '+esc(l.retry):''}${l.note?' · '+esc(l.note):''}</p><div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">${ack}${del}</div></div></li>`;
+    return `<li class="item tinted t${Math.floor(l.code/100)}"><span class="badge ${cls(l.code)}">${esc(l.code)}</span><div class="body"><div class="meta">${esc(nm(l.who))} · ${esc(fmt(l.ts))}</div><p class="txt"><b class="mono">${esc(c[1])}</b>${l.retry?' · back at '+esc(l.retry):''}${l.note?' · '+esc(l.note):''}</p><div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">${ack}${del}</div></div></li>`;
   }).join('');
 }
 function last7(){const out=[];const d=new Date();for(let i=0;i<7;i++){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()-i);out.push(x)}return out}
 function renderWeek(){
   $('week').innerHTML=last7().map(d=>{
     const k=dayKey(d);
-    const cell=w=>logs.filter(l=>l.who===w&&l.day===k).reverse().map(l=>`<span class="badge ${cls(l.code)}">${esc(l.code)}</span>`).join('')||'<span style="color:var(--soft)">·</span>';
-    return `<tr><td class="mono" style="white-space:nowrap">${esc(d.toLocaleDateString(undefined,{weekday:'short',day:'numeric'}))}</td><td>${cell('a')}</td><td>${cell('b')}</td></tr>`;
+    const [pa,pb]=pair();const cell=w=>logs.filter(l=>l.who===w&&l.day===k).reverse().map(l=>`<span class="badge ${cls(l.code)}">${esc(l.code)}</span>`).join('')||'<span style="color:var(--soft)">·</span>';
+    return `<tr><td class="mono" style="white-space:nowrap">${esc(d.toLocaleDateString(undefined,{weekday:'short',day:'numeric'}))}</td><td>${cell(pa)}</td><td>${cell(pb)}</td></tr>`;
   }).join('');
 }
 function renderStats(){
   const keys=new Set(last7().map(dayKey));const wk=logs.filter(l=>keys.has(l.day));
-  $('stats').innerHTML=['a','b'].map(w=>{
+  $('stats').innerHTML=pair().map(w=>{
     const mine=wk.filter(l=>l.who===w);const n=mine.length;
     const cnt=[1,2,3,4,5].map(k=>mine.filter(l=>Math.floor(l.code/100)===k).length);
     const up=n?Math.round(cnt[1]/n*100):null;
@@ -230,17 +237,16 @@ $('picker').addEventListener('click',e=>{
   $('retryWrap').classList.toggle('on',pick===503);
   $('sendBtn').disabled=!db||!canWrite;renderPicker();
 });
-$('meA').onclick=()=>{me='a';try{localStorage.setItem('sp-me','a')}catch(e){}renderAll()};
-$('meB').onclick=()=>{me='b';try{localStorage.setItem('sp-me','b')}catch(e){}renderAll()};
-$('editNames').onclick=()=>{$('nameA').value=nm('a');$('nameB').value=nm('b');$('namesForm').classList.toggle('open')};
+$('editNames').onclick=()=>{$('nameMe').value=nm(me);$('namesForm').classList.toggle('open')};
 $('namesForm').addEventListener('submit',async e=>{
-  e.preventDefault();const n={a:$('nameA').value.trim()||'Me',b:$('nameB').value.trim()||'Partner'};
-  names=n;renderAll();$('namesForm').classList.remove('open');
-  if(db&&canWrite){try{await db.doc('settings/names').set(n)}catch(err){fail(err)}}
+  e.preventDefault();if(!me)return;
+  const n=$('nameMe').value.trim().slice(0,20)||'You';
+  names={...names,[me]:n};renderAll();$('namesForm').classList.remove('open');
+  if(db&&canWrite){try{await db.doc('people/'+me).set({name:n})}catch(err){fail(err)}}
 });
 $('sendBtn').onclick=async()=>{
-  if(!db||pick===null)return;
-  const now=Date.now();const entry={who:me,code:pick,note:$('note').value.trim().slice(0,140),retry:pick===503?$('retry').value:'',ts:now,day:dayKey(now),ack:false};
+  if(!db||!me||pick===null)return;
+  const now=Date.now();const entry={uid:me,code:pick,note:$('note').value.trim().slice(0,140),retry:pick===503?$('retry').value:'',ts:now,day:dayKey(now),ack:false};
   $('sendBtn').disabled=true;
   try{await db.collection('logs').add(entry);$('note').value='';$('retry').value='';pick=null;$('meaning').textContent='Sent! Tap a code to send another.';$('retryWrap').classList.remove('on');renderPicker()}
   catch(err){fail(err);$('sendBtn').disabled=false}
@@ -270,7 +276,7 @@ const fs=getFirestore(app);
 const store={
   doc(p){const r=doc(fs,p);return{set:d=>setDoc(r,d),update:d=>updateDoc(r,d),delete:()=>deleteDoc(r),
     onSnapshot:(n,e)=>onSnapshot(r,s=>n({exists:s.exists(),data:()=>s.data()}),e)}},
-  collection(p){const c=collection(fs,p);return{add:d=>addDoc(c,d),doc:id=>store.doc(p+'/'+id),
+  collection(p){const c=collection(fs,p);return{add:d=>addDoc(c,d),doc:id=>store.doc(p+'/'+id),onSnapshot:(nx,e)=>onSnapshot(c,nx,e),
     orderBy:(f,dir)=>({limit:n=>({onSnapshot:(nx,e)=>onSnapshot(query(c,orderBy(f,dir),limit(n)),nx,e)})})}}
 };
 let subs=[];
@@ -284,15 +290,21 @@ $('signOut').onclick=()=>signOut(auth);
 
 onAuthStateChanged(auth,user=>{
   stopSubs();
-  if(!user){db=null;logs=[];renderAll();$('signIn').hidden=false;$('signOut').hidden=true;$('sendBtn').disabled=true;$('status').textContent='Sign in to see and send pings.';return}
+  if(!user){db=null;me=null;names={};logs=[];renderAll();$('signIn').hidden=false;$('signOut').hidden=true;$('sendBtn').disabled=true;$('status').textContent='Sign in to see and send pings.';return}
   $('signIn').hidden=true;$('signOut').hidden=false;
-  db=store;canWrite=true;
+  db=store;canWrite=true;me=user.uid;
+  const first=(user.displayName||'').split(' ')[0].slice(0,20)||'You';
   $('status').textContent='Connecting as '+user.email+'…';
   const timer=setTimeout(()=>{$('status').textContent='Still connecting… logs may be out of date.'},10000);
-  subs.push(db.doc('settings/names').onSnapshot(s=>{if(s.exists){const d=s.data();names={a:String(d.a||'Me').slice(0,20),b:String(d.b||'Partner').slice(0,20)};renderAll()}},()=>{}));
+  let checkedMe=false;
+  subs.push(db.collection('people').onSnapshot(snap=>{
+    const n={};snap.docs.forEach(d=>{n[d.id]=String((d.data()||{}).name||'').slice(0,20)});names=n;
+    if(!checkedMe&&!snap.metadata.fromCache){checkedMe=true;if(!n[me]){names[me]=first;db.doc('people/'+me).set({name:first}).catch(fail)}}
+    renderAll();
+  },err=>{if(err&&err.code==='permission-denied')fail(err)}));
   subs.push(db.collection('logs').orderBy('ts','desc').limit(500).onSnapshot(snap=>{
     if(!snap.metadata.fromCache){clearTimeout(timer);if(canWrite)$('status').textContent='Live · signed in as '+user.email}
-    logs=snap.docs.map(d=>{const x=d.data();return{id:d.id,who:x.who==='b'?'b':'a',code:+x.code,note:String(x.note||''),retry:String(x.retry||''),ts:+x.ts,day:String(x.day||dayKey(+x.ts)),ack:!!x.ack}});
+    logs=snap.docs.filter(d=>typeof (d.data()||{}).uid==='string').map(d=>{const x=d.data();return{id:d.id,who:x.uid,code:+x.code,note:String(x.note||''),retry:String(x.retry||''),ts:+x.ts,day:String(x.day||dayKey(+x.ts)),ack:!!x.ack}});
     renderAll();
   },err=>{clearTimeout(timer);if(err&&err.code==='permission-denied'){fail(err)}else{$('status').textContent='Lost connection to the log. Reload to try again.'}}));
   if(pick!==null)$('sendBtn').disabled=false;
